@@ -1,0 +1,350 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Pesca Agora</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#eef4f7;color:#08222f;font:18px/1.4 system-ui,sans-serif}
+main{max-width:520px;margin:auto;padding:12px 16px 32px}
+h1{font-size:1.6rem;margin:4px 0}
+h2{font-size:1rem;margin:0 0 8px;text-transform:uppercase;color:#055070}
+section{background:#fff;border:2px solid #0b4a66;border-radius:12px;padding:14px;margin-top:12px}
+button,input,select{font:inherit;min-height:48px;border:2px solid #0b4a66;border-radius:8px;background:#fff;color:#08222f;padding:6px 12px}
+button{cursor:pointer;font-weight:700}
+button.on{background:#0b4a66;color:#fff}
+.linha{display:flex;gap:8px;margin-top:8px}
+.linha>*{flex:1;min-width:0}
+.grande{font-size:2rem;font-weight:800}
+.vento{display:flex;gap:14px;align-items:center}
+.seta{display:inline-block;font-weight:900}
+.vento .seta{font-size:4rem;line-height:1}
+.aviso{background:#fff0c2;border:2px solid #8a5a00;border-radius:8px;padding:10px;margin-top:10px}
+.aviso:empty{display:none}
+table{width:100%;border-collapse:collapse;font-size:.92rem;font-variant-numeric:tabular-nums}
+th,td{padding:7px 3px;border-bottom:1px solid #b8ccd6;text-align:left}
+tr.virada{background:#d5f0dc;font-weight:700}
+svg{width:100%;height:auto}
+small,footer{font-size:.85rem}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<main>
+<h1>🎣 Pesca Agora</h1>
+<div id="local" role="status">Buscando sua localização…</div>
+<small id="hora"></small>
+
+<div class="linha">
+  <button id="gps">📍 Minha posição</button>
+  <button id="atualizar">↻ Atualizar</button>
+</div>
+<div class="linha">
+  <select id="praias" aria-label="Escolher praia">
+    <option value="">Escolher uma praia…</option>
+    <option value="-21.813,-40.998">Porto do Açu (tábua oficial)</option>
+    <option value="-22.04,-41.05">Farol de São Thomé</option>
+    <option value="-21.62,-41.01">Atafona</option>
+    <option value="-21.74,-41.02">Grussaí</option>
+    <option value="-22.38,-41.77">Macaé</option>
+    <option value="-22.88,-42.02">Cabo Frio</option>
+  </select>
+</div>
+<form class="linha" id="busca">
+  <input id="nome" placeholder="Outra cidade" aria-label="Nome da cidade">
+  <button style="flex:0 0 auto">Buscar</button>
+</form>
+<div id="resultados"></div>
+
+<section>
+  <h2>Vento agora</h2>
+  <div id="vento">--</div>
+  <div class="aviso" id="avisoVento" role="alert"></div>
+</section>
+
+<section>
+  <h2>Maré</h2>
+  <div id="mare">--</div>
+  <div class="aviso" id="avisoMare" role="alert"></div>
+  <div id="grafico"></div>
+</section>
+
+<section>
+  <h2>Ondas e ressaca</h2>
+  <div id="ondas">--</div>
+  <div class="aviso" id="avisoOndas" role="alert"></div>
+  <p><a href="https://www.marinha.mil.br/chm/dados-do-smm-avisos-de-mau-tempo/avisos-de-mau-tempo">Ver avisos oficiais de ressaca e mau tempo (Marinha)</a></p>
+</section>
+
+<section>
+  <h2>Hora a hora</h2>
+  <div class="linha" id="dias"></div>
+  <table>
+    <thead><tr><th>Hora</th><th>Vento km/h</th><th>Rajada</th><th>Maré m</th></tr></thead>
+    <tbody id="tabela"></tbody>
+  </table>
+  <small>Fundo verde: perto da virada da maré (até 1 hora). Muitos pescadores preferem esses horários, mas isso varia com o local e o peixe.<br>Seta do vento: para onde ele sopra. O nome é de onde ele vem.</small>
+</section>
+
+<footer>
+  <p><strong>⚠ Não use para navegação.</strong> O vento é previsão de modelo. A maré perto do Porto do Açu vem da tábua oficial (alturas em relação ao nível de referência da carta náutica) até setembro de 2027. Nos demais casos é estimativa, com alturas em relação ao nível médio do mar. Vento e clima alteram a maré real, e rios e barras podem ter atraso.</p>
+  <p><a href="https://www.marinha.mil.br/chm/dados-do-segnav-publicacoes/tabuas-das-mares">Conferir na Tábua de Marés da Marinha</a><br>
+  <a href="https://open-meteo.com/">Weather data by Open-Meteo.com</a></p>
+</footer>
+</main>
+
+<script>
+"use strict";
+const $ = id => document.getElementById(id);
+const LIMITE_KM = 20;           // distância máxima até o ponto de mar do modelo
+const NOMES = ["Norte","Nordeste","Leste","Sudeste","Sul","Sudoeste","Oeste","Noroeste"];
+const SIGLAS = ["N","NE","L","SE","S","SO","O","NO"];
+// Tábua oficial da Marinha, Porto do Açu (T-OIL): "minutos desde 1970 (UTC):altura em cm"
+const ACU = { lat: -21.813, lon: -40.998 };
+const TABUA = "29976767:42,29977077:109,29977461:66,29977802:122,29978254:55,29978569:103,29979012:65,29979302:110,29979805:63,29980071:101,29980521:60,29980917:103,29981326:64,29981609:102,29982038:52,29982441:107,29982822:60,29983139:109,29983549:40,29983936:115,29984301:54,29984622:117,29985036:28,29985417:124,29985777:47,29986099:125,29986510:18,29986892:132,29987256:41,29987581:131,29987982:10,29988362:138,29988726:35,29989054:136,29989456:5,29989831:141,29990198:32,29990528:139,29990927:4,29991295:140,29991664:31,29992000:141,29992399:5,29992757:138,29993129:32,29993468:142,29993867:9,29994224:134,29994593:34,29994938:142,29995341:14,29995688:129,29996061:39,29996408:140,29996811:21,29997156:124,29997533:45,29997884:136,29998287:30,29998628:117,29999018:52,29999359:129,29999770:41,30000111:110,30000529:57,30000852:120,30001274:54,30001617:104,30002056:58,30002410:112,30002824:63,30003194:101,30003580:52,30003981:119,30004371:61,30004746:110,30005102:39,30005517:134,30005881:53,30006244:123,30006614:22,30007021:151,30007379:44,30007729:136,30008112:4,30008511:163,30008869:36,30009209:147,30009602:-9,30009992:168,30010352:31,30010671:156,30011089:-15,30011466:166,30011830:30,30012145:163,30012576:-13,30012934:157,30013300:32,30013613:164,30014059:-4,30014378:146,30014757:36,30015085:162,30015524:9,30015839:137,30016217:39,30016564:154,30016994:25,30017303:129,30017682:43,30018046:141,30018449:41,30018782:121,30019159:48,30019521:125,30019922:56,30020269:112,30020656:54,30021010:108,30021409:69,30021764:103,30022197:57,30022624:92,30022975:79,30023282:96,30023734:54,30024207:100,30024569:71,30024876:99,30025296:44,30025701:111,30026052:59,30026376:110,30026789:30,30027173:123,30027531:48,30027857:121,30028262:18,30028643:133,30029001:37,30029335:131,30029734:9,30030109:140,30030473:30,30030803:140,30031202:2,30031572:144,30031939:25,30032275:147,30032671:-1,30033032:146,30033402:23,30033739:152,30034139:-1,30034495:146,30034864:23,30035207:155,30035603:2,30035956:144,30036329:24,30036676:155,30037069:8,30037420:140,30037797:28,30038147:151,30038537:18,30038882:134,30039265:33,30039619:144,30040009:31,30040343:127,30040739:41,30041097:134,30041485:47,30041819:118,30042229:50,30042580:120,30042977:65,30043302:107,30043776:57,30044123:107,30044564:79,30044826:96,30045327:54,30045784:118,30046146:72,30046517:106,30046866:40,30047290:136,30047648:58,30048008:123,30048377:21,30048781:152,30049137:45,30049491:140,30049868:2,30050262:163,30050618:35,30050965:154,30051355:-11,30051734:166,30052092:28,30052424:164,30052836:-16,30053204:163,30053564:24,30053888:169,30054312:-13,30054649:156,30055030:23,30055349:171,30055778:-3,30056102:150,30056485:22,30056824:166,30057231:12,30057559:145,30057944:23,30058300:155,30058696:26,30059033:139,30059412:27,30059774:141,30060162:42,30060499:130,30060891:33,30061257:124,30061630:56,30061977:119,30062374:43,30062738:106,30063106:71,30063458:106,30063902:52,30064247:89,30064330:88,30064660:82,30064981:93,30065459:54,30065957:98,30066308:74,30066614:94,30067017:46,30067439:110,30067791:59,30068121:107,30068524:33,30068909:122,30069261:46,30069602:120,30070002:20,30070377:132,30070735:35,30071072:133,30071470:9,30071841:140,30072201:27,30072541:144,30072938:1,30073302:145,30073667:22,30074005:153,30074404:-3,30074762:149,30075130:18,30075473:159,30075871:-3,30076223:150,30076596:16,30076941:162,30077337:1,30077687:149,30078064:16,30078415:161,30078803:11,30079148:146,30079536:19,30079887:155,30080271:24,30080609:140,30081006:25,30081364:146,30081741:40,30082077:131,30082482:35,30082844:132,30083222:58,30083543:120,30083969:46,30084329:116,30084719:77,30085026:107,30085531:56,30086035:108,30086386:86,30086566:95,30086755:94,30087102:52,30087544:123,30087906:72,30088266:110,30088626:37,30089041:138,30089399:58,30089759:128,30090128:19,30090522:149,30090878:45,30091236:143,30091617:3,30091996:155,30092352:35,30092702:155,30093100:-6,30093469:157,30093826:27,30094165:163,30094572:-8,30094926:155,30095294:21,30095614:168,30096040:-3,30096372:153,30096751:16,30097088:167,30097491:8,30097823:152,30098207:13,30098562:161,30098954:19,30099291:149,30099677:13,30100036:150,30100416:32,30100756:143,30101151:17,30101519:136,30101886:45,30102231:133,30102625:25,30102994:120,30103360:58,30103696:121,30104112:36,30104474:104,30104843:70,30105171:107,30105634:48,30105983:90,30106407:79,30106699:93,30107183:52,30107652:97,30107999:73,30108329:94,30108721:47,30109150:108,30109502:59,30109844:106,30110236:36,30110626:119,30110980:47,30111323:119,30111719:24,30112096:128,30112450:37,30112797:132,30113192:13,30113560:136,30113920:29,30114263:144,30114662:5,30115022:143,30115386:22,30115735:154,30116132:1,30116487:148,30116856:16,30117205:161,30117602:3,30117953:150,30118330:12,30118681:164,30119072:9,30119417:150,30119806:10,30120158:161,30120544:21,30120884:146,30121281:13,30121637:154,30122016:36,30122348:140,30122759:20,30123121:142,30123494:53,30123818:131,30124240:31,30124606:128,30124981:69,30125292:120,30125736:44,30126100:113,30126499:83,30126788:107,30127322:51,30127784:114,30128127:82,30128399:99,30128498:102,30128860:45,30129286:124,30129644:70,30130007:115,30130373:34,30130771:133,30131127:58,30131492:129,30131871:22,30132250:139,30132606:47,30132966:140,30133358:13,30133729:143,30134086:37,30134438:149,30134832:8,30135192:145,30135554:28,30135889:154,30136306:9,30136641:146,30137012:20,30137356:157,30137766:15,30138089:148,30138471:13,30138827:155,30139221:22,30139557:148,30139945:9,30140305:150,30140682:30,30141021:146,30141421:9,30141786:141,30142152:39,30142497:140,30142896:13,30143267:130,30143627:48,30143965:131,30144377:21,30144745:118,30145111:57,30145441:120,30145864:32,30146228:107,30146616:65,30146922:108,30147377:42,30147749:96,30148142:70,30148459:98,30148909:47,30149344:98,30149678:68,30150021:99,30150421:45,30150846:105,30151195:61,30151534:106,30151922:39,30152329:113,30152684:52,30153025:116,30153419:31,30153801:122,30154157:42,30154508:128,30154904:22,30155271:130,30155635:33,30155987:140,30156383:16,30156739:137,30157109:24,30157465:151,30157861:13,30158213:143,30158586:15,30158946:159,30159340:15,30159683:146,30160069:9,30160429:161,30160816:22,30161155:147,30161552:6,30161912:159,30162295:33,30162623:144,30163037:8,30163403:152,30163778:46,30164099:139,30164526:15,30164894:141,30165269:59,30165572:132,30166021:26,30166388:128,30166778:70,30167056:123,30167554:36,30167978:116,30168323:77,30168559:115,30169081:41,30169504:116,30169851:76,30170159:110,30170207:111,30170592:40,30171006:120,30171359:69,30171721:117,30172097:37,30172499:123,30172855:59,30173219:124,30173599:33,30173980:126,30174338:50,30174704:130,30175086:30,30175444:129,30175812:40,30176174:136,30176569:29,30176903:132,30177280:30,30177636:140,30178041:30,30178351:136,30178748:21,30179106:142,30179498:33,30179821:140,30180212:13,30180580:143,30180959:36,30181292:141,30181694:9,30182061:140,30182427:39,30182768:140,30183171:8,30183544:135,30183904:42,30184246:136,30184652:11,30185024:128,30185382:47,30185717:130,30186134:18,30186503:121,30186871:51,30187199:123,30187617:26,30187984:113,30188365:56,30188680:116,30189109:34,30189467:106,30189861:59,30190182:110,30190615:39,30190997:101,30191363:62,30191699:107,30192119:42,30192529:103,30192871:61,30193208:109,30193619:41,30194022:108,30194374:56,30194712:114,30195117:38,30195503:115,30195865:48,30196216:123,30196613:35,30196982:122,30197350:37,30197714:134,30198109:31,30198462:129,30198839:25,30199208:146,30199598:29,30199943:136,30200327:14,30200701:155,30201085:29,30201424:141,30201818:6,30202191:159,30202570:32,30202902:144,30203312:1,30203684:159,30204057:38,30204379:146,30204807:1,30205180:154,30205547:45,30205859:144,30206303:6,30206674:145,30207047:53,30207334:141,30207801:15,30208169:133,30208549:60,30208819:135,30209309:25,30209680:120,30210049:66,30210312:128,30210816:35,30211221:113,30211553:69,30211812:122,30212320:42,30212723:110,30213061:68,30213319:116,30213822:48,30214210:110,30214566:62,30214937:113,30215326:51,30215693:112,30216061:53,30216439:116,30216826:51,30217152:115,30217544:42,30217922:122,30218309:49,30218605:121,30219023:32,30219398:127,30219781:47,30220082:127,30220487:23,30220872:132,30221251:44,30221564:132,30221971:15,30222346:136,30222715:41,30223045:136,30223452:10,30223823:137,30224187:39,30224524:137,30224929:7,30225301:135,30225659:39,30226002:137,30226407:9,30226774:132,30227134:39,30227474:135,30227882:12,30228248:127,30228612:42,30228949:132,30229358:18,30229718:121,30230091:45,30230421:128,30230834:25,30231190:116,30231576:50,30231902:123,30232313:32,30232666:111,30233061:54,30233393:119,30233807:39,30234158:106,30234557:57,30234895:115,30235311:45,30235690:104,30236065:57,30236406:114,30236819:49,30237203:107,30237578:51,30237934:117,30238328:50,30238703:113,30239082:40,30239464:128,30239845:47,30240197:121,30240580:27,30240974:142,30241349:42,30241694:130,30242078:14,30242472:154,30242843:37,30243181:139,30243578:2,30243964:162,30244330:34,30244662:148,30245076:-6,30245453:163,30245815:34,30246145:154,30246569:-9,30246942:159,30247304:37,30247615:156,30248059:-5,30248427:149,30248792:42,30249087:155,30249544:5,30249878:137,30250281:49,30250566:149,30251029:20,30251337:125,30251746:55,30252051:139,30252524:36,30252801:117,30253229:59,30253538:127,30254018:51,30254284:109,30254719:62,30255031:115,30255518:62,30255782:103,30256240:61,30256547:104,30257029:69,30257309:101,30257787:54,30258197:105,30258563:68,30258852:105,30259287:44,30259690:113,30260057:62,30260342:112,30260772:33,30261164:122,30261535:54,30261833:120,30262249:23,30262634:130,30263003:45,30263320:128,30263729:14,30264102:136,30264471:38,30264801:136,30265204:8,30265572:139,30265937:33,30266281:141,30266680:4,30267042:139,30267406:30,30267751:144,30268150:4,30268510:137,30268872:30,30269221:145,30269622:6,30269976:134,30270340:32,30270683:143,30271086:11,30271442:130,30271812:36,30272155:140,30272554:18,30272907:126,30273289:41,30273625:135,30274022:27,30274377:121,30274771:46,30275106:128,30275500:39,30275843:114,30276259:51,30276599:120,30277000:52,30277326:107,30277767:55,30278117:112,30278532:62,30278867:100,30279299:53,30279677:112,30280073:65,30280448:104,30280825:43,30281254:126,30281609:59,30281965:116,30282336:27,30282749:144,30283114:48,30283465:130,30283840:11,30284236:158,30284601:37,30284950:145,30285336:-4,30285719:166,30286081:30,30286426:157,30286829:-14,30287202:166,30287560:27,30287899:165,30288314:-16,30288681:160,30289041:28,30289358:168,30289795:-10,30290138:151,30290506:31,30290828:166,30291274:4,30291586:141,30291983:36,30292302:157,30292733:22,30293050:133,30293436:41,30293777:144,30294197:40,30294524:125,30294917:46,30295262:128,30295656:57,30295994:117,30296404:51,30296759:111,30297149:72,30297482:107,30297914:56,30298272:96,30298712:81,30298992:98,30299494:55,30299982:101,30300316:77,30300587:99,30301032:45,30301454:111,30301808:65,30302099:108,30302521:33,30302916:122,30303280:52,30303587:119,30304000:22,30304379:131,30304744:40,30305071:130,30305476:12,30305843:138,30306211:31,30306548:140,30306946:5,30307307:142,30307677:25,30308020:147,30308416:1,30308772:143,30309139:22,30309486:152,30309886:0,30310234:143,30310602:22,30310952:153,30311348:3,30311701:141,30312066:23,30312421:153,30312814:9,30313163:138,30313536:27,30313885:149,30314279:18,30314629:134,30315008:32,30315359:142,30315743:30,30316090:128,30316489:38,30316834:132,30317217:44,30317560:120,30317976:46,30318321:120,30318704:62,30319030:110,30319482:53,30319849:109,30320264:76,30320530:98,30321042:55,30321516:112,30321848:74,30322234:102,30322589:43,30323024:131,30323378:62,30323732:119,30324100:24,30324503:148,30324867:47,30325219:136,30325596:6,30325984:160,30326344:35,30326699:153,30327085:-8,30327464:165,30327824:26,30328174:165,30328570:-15,30328936:164,30329296:21,30329629:172,30330051:-15,30330396:158,30330760:20,30331097:173,30331529:-5,30331840:152,30332230:21,30332564:168,30332986:10,30333302:146,30333687:23,30334034:158,30334446:28,30334769:140,30335161:28,30335517:142,30335901:44,30336242:132,30336638:34,30336994:124,30337371:61,30337720:121,30338129:42,30338481:106,30338839:75,30339194:109,30339640:51,30340026:92,30340437:84,30340697:95,30341192:54,30341740:100,30342044:77,30342342:96,30342766:46,30343195:111,30343538:62,30343844:108,30344258:33,30344652:121,30345006:48,30345327:121,30345734:21,30346112:131,30346476:36,30346808:132,30347206:11,30347575:138,30347941:27,30348282:142,30348676:4,30349036:143,30349405:21,30349750:150,30350144:1,30350496:146,30350867:17,30351218:155,30351610:1,30351961:147,30352330:16,30352684:158,30353078:5,30353421:146,30353798:16,30354154:157,30354542:13,30354889:143,30355266:18,30355624:153,30356009:24,30356352:138,30356744:24,30357100:144,30357479:38,30357820:131,30358221:32,30358576:132,30358949:55,30359286:122,30359712:42,30360068:118,30360434:72,30360771:110,30361225:52,30361634:105,30362080:83,30362277:98,30362464:92,30362817:53,30363272:118,30363614:74,30363985:108,30364349:39,30364765:134,30365117:61,30365474:125,30365851:21,30366244:147,30366604:46,30366961:142,30367339:6,30367726:156,30368086:34,30368440:155,30368824:-4,30369196:159,30369557:25,30369910:164,30370307:-7,30370660:158,30371026:18,30371371:169,30371785:-2,30372106:154,30372492:14".split(",").map(x => { const [m, h] = x.split(":"); return { t: m * 60, h: h / 100 }; });
+TABUA.forEach((e, i) => e.alta = e.h > (TABUA[i-1] || TABUA[i+1]).h);
+
+// Monta a curva de hora em hora entre os extremos oficiais (interpolação em cosseno)
+function mareOficial(dist) {
+  const off = -10800, ini = Math.floor((agora() + off) / 86400) * 86400 - off;
+  if (agora() + 86400 > TABUA[TABUA.length - 1].t || agora() < TABUA[0].t) return null;
+  const t = [], h = [];
+  for (let x = ini; x < ini + 4 * 86400; x += 3600) {
+    const i = TABUA.findIndex(e => e.t > x), a = TABUA[i-1], b = TABUA[i];
+    t.push(x);
+    h.push(i > 0 ? a.h + (b.h - a.h) * (1 - Math.cos(Math.PI * (x - a.t) / (b.t - a.t))) / 2 : null);
+  }
+  return { off, t, h, ext: TABUA, oficial: dist };
+}
+
+let local = null, dados = {}, dia = 0, pedido = 0;
+
+const ok = v => typeof v === "number" && isFinite(v);
+const num = (v, c = 0) => ok(v) ? v.toFixed(c).replace(".", ",") : "--";
+const setor = g => Math.round(g / 45) % 8;
+const seta = g => ok(g) ? `<span class="seta" style="transform:rotate(${g + 180}deg)" aria-hidden="true">↑</span>` : "";
+// horários no fuso do local pesquisado, não no do celular
+const noLocal = (t, off) => new Date((t + off) * 1000).toISOString();
+const hhmm = (t, off) => noLocal(t, off).slice(11, 16);
+const dataISO = (t, off) => noLocal(t, off).slice(0, 10);
+const agora = () => Date.now() / 1000;
+
+async function json(url) {
+  const c = new AbortController(), t = setTimeout(() => c.abort(), 15000);
+  try {
+    const r = await fetch(url, { signal: c.signal });
+    if (!r.ok) throw new Error(r.status);
+    return await r.json();
+  } finally { clearTimeout(t); }
+}
+
+function km(a, b, c, d) {
+  const r = Math.PI / 180;
+  const h = Math.sin((c - a) * r / 2) ** 2 + Math.cos(a * r) * Math.cos(c * r) * Math.sin((d - b) * r / 2) ** 2;
+  return 12742 * Math.asin(Math.sqrt(h));
+}
+
+// Marés altas e baixas: picos e vales da série horária, refinados por parábola
+function extremos(t, h) {
+  const e = [];
+  for (let i = 1; i < h.length - 1; i++) {
+    const a = h[i-1], b = h[i], c = h[i+1];
+    if (![a, b, c].every(ok)) continue;
+    const alta = b > a && b >= c, baixa = b < a && b <= c;
+    if (!alta && !baixa) continue;
+    const x = (a - c) / (2 * (a - 2*b + c));
+    e.push({ t: t[i] + x * 3600, h: b - (a - c) * x / 4, alta });
+  }
+  return e;
+}
+
+async function carregar() {
+  if (!local) return;
+  const meu = ++pedido, { lat, lon, nome } = local;
+  $("local").textContent = "📍 " + nome;
+  $("hora").textContent = "Carregando…";
+  dados = {};
+  desenhar();
+  const comum = `latitude=${lat}&longitude=${lon}&timezone=auto&timeformat=unixtime`;
+  const campos = "wind_speed_10m,wind_direction_10m,wind_gusts_10m";
+  const [v, m] = await Promise.allSettled([
+    json(`https://api.open-meteo.com/v1/forecast?${comum}&current=${campos}&hourly=${campos}&wind_speed_unit=kmh&forecast_days=3`),
+    json(`https://marine-api.open-meteo.com/v1/marine?${comum}&hourly=sea_level_height_msl,wave_height&past_days=1&forecast_days=4&cell_selection=sea`)
+  ]);
+  if (meu !== pedido) return;   // o usuário já trocou de lugar
+
+  if (v.status === "fulfilled" && v.value.hourly) dados.vento = v.value;
+  else dados.erroVento = "Não foi possível obter o vento. Verifique a internet e toque em Atualizar.";
+
+  if (m.status === "fulfilled" && m.value.hourly) {
+    const j = m.value, h = j.hourly.sea_level_height_msl || [];
+    if (!h.some(ok)) dados.erroMare = "Não há dados de maré para este local. Escolha uma praia acima.";
+    else if (km(lat, lon, j.latitude, j.longitude) > LIMITE_KM)
+      dados.erroMare = "Este local está longe do mar: não há maré para ele. Escolha uma praia acima.";
+    else dados.mare = { off: j.utc_offset_seconds, t: j.hourly.time, h, ext: extremos(j.hourly.time, h) };
+  } else dados.erroMare = "Não foi possível obter a maré. Toque em Atualizar. Se você está longe do mar, escolha uma praia acima.";
+
+  // ondas: só para locais junto ao mar
+  if (m.status === "fulfilled" && m.value.hourly && km(lat, lon, m.value.latitude, m.value.longitude) <= LIMITE_KM)
+    dados.ondas = { t: m.value.hourly.time, a: m.value.hourly.wave_height || [] };
+
+  // perto do Porto do Açu, a tábua oficial substitui o modelo
+  const dist = km(lat, lon, ACU.lat, ACU.lon);
+  const oficial = dist <= 30 && mareOficial(dist);
+  if (oficial) { dados.mare = oficial; delete dados.erroMare; }
+
+  const off = (dados.vento || {}).utc_offset_seconds ?? (dados.mare || {}).off;
+  $("hora").textContent = off === undefined ? "Sem atualização." :
+    "Consultado às " + hhmm(agora(), off) + " (hora do local)";
+  desenhar();
+}
+
+function desenhar() {
+  desenharVento();
+  desenharMare();
+  desenharOndas();
+  desenharTabela();
+}
+
+function desenharVento() {
+  $("avisoVento").textContent = dados.erroVento || "";
+  const c = dados.vento && dados.vento.current;
+  if (!c) { $("vento").textContent = "--"; return; }
+  const g = c.wind_direction_10m;
+  $("vento").innerHTML = `<div class="vento">${seta(g)}<div>
+    <div class="grande">${num(c.wind_speed_10m)} km/h</div>
+    <div>Vem do <strong>${ok(g) ? NOMES[setor(g)] : "--"}</strong></div>
+    <div>Rajadas: <strong>${num(c.wind_gusts_10m)} km/h</strong></div></div></div>`;
+  if (c.wind_gusts_10m >= 35) $("avisoVento").textContent = "Rajadas fortes agora. Avalie a segurança antes de sair.";
+}
+
+function desenharMare() {
+  $("avisoMare").textContent = dados.erroMare || "";
+  $("grafico").innerHTML = "";
+  const m = dados.mare;
+  if (!m) { $("mare").textContent = "--"; return; }
+  const n = agora();
+  const prox = [true, false].map(a => m.ext.find(e => e.alta === a && e.t > n)).filter(Boolean)
+    .sort((a, b) => a.t - b.t);
+  if (!prox.length) { $("mare").textContent = "--"; $("avisoMare").textContent = "Não foi possível calcular a próxima maré."; return; }
+  const hoje = dataISO(n, m.off);
+  $("mare").innerHTML = `<div class="grande">${prox[0].alta ? "▲ Enchendo" : "▼ Vazando"}</div>` +
+    prox.map(e => `<div>${e.alta ? "Maré alta" : "Maré baixa"}: <strong>${hhmm(e.t, m.off)}</strong>
+      ${dataISO(e.t, m.off) !== hoje ? "(amanhã)" : ""} · ${num(e.h, 2)} m</div>`).join("") +
+    `<small>${m.oficial !== undefined
+      ? `<strong>Tábua oficial da Marinha</strong>: Porto do Açu, a ${num(m.oficial)} km. A curva entre alta e baixa é calculada.`
+      : "<strong>Estimativa por modelo</strong> (Open-Meteo), não é a tábua oficial."}</small>`;
+  grafico(m, hoje, n);
+}
+
+function grafico(m, hoje, n) {
+  const p = m.t.map((t, i) => ({ t, h: m.h[i] })).filter(q => ok(q.h) && dataISO(q.t, m.off) === hoje);
+  if (p.length < 2) return;
+  const t0 = Date.parse(hoje + "T00:00:00Z") / 1000 - m.off;
+  const min = Math.min(...p.map(q => q.h)), max = Math.max(...p.map(q => q.h)), f = (max - min) || 1;
+  const x = t => 20 + (t - t0) / 86400 * 320, y = h => 115 - (h - min) / f * 95;
+  const marcas = [0, 6, 12, 18, 24].map(h =>
+    `<text x="${20 + h / 24 * 320}" y="142" text-anchor="middle" font-size="12">${h}h</text>`).join("");
+  const nx = x(n);
+  $("grafico").innerHTML = `<svg viewBox="0 0 360 148" role="img" aria-label="Gráfico da maré de hoje">
+    <polyline fill="none" stroke="#0b6e99" stroke-width="4" points="${p.map(q => x(q.t) + "," + y(q.h)).join(" ")}"/>
+    <line x1="${nx}" x2="${nx}" y1="10" y2="125" stroke="#c0341d" stroke-width="2"/>
+    <text x="${Math.min(Math.max(nx, 24), 336)}" y="9" text-anchor="middle" font-size="11">agora</text>${marcas}</svg>`;
+}
+
+function desenharOndas() {
+  const o = dados.ondas, n = agora();
+  $("ondas").textContent = "--";
+  $("avisoOndas").textContent = "";
+  if (!o) return;
+  const p = o.t.map((t, i) => ({ t, a: o.a[i] })).filter(q => ok(q.a) && q.t > n - 3600 && q.t <= n + 48 * 3600);
+  if (!p.length) return;
+  const maior = Math.max(...p.map(q => q.a));
+  $("ondas").innerHTML = `<div class="grande">${num(p[0].a, 1)} m agora</div>
+    <div>Maior nas próximas 48 h: <strong>${num(maior, 1)} m</strong></div><small>Previsão de modelo.</small>`;
+  $("avisoOndas").textContent = maior >= 2.5
+    ? "Mar muito agitado previsto (2,5 m ou mais). Risco de ressaca: confira o aviso da Marinha antes de sair."
+    : "";
+}
+
+function desenharTabela() {
+  const v = dados.vento, m = dados.mare;
+  const off = v ? v.utc_offset_seconds : m ? m.off : null;
+  $("tabela").innerHTML = "";
+  if (off === null) return;
+  const alvo = dataISO(agora() + dia * 86400, off);
+  const linhas = new Map();
+  if (v) v.hourly.time.forEach((t, i) => linhas.set(t, {
+    s: v.hourly.wind_speed_10m[i], g: v.hourly.wind_gusts_10m[i], d: v.hourly.wind_direction_10m[i] }));
+  if (m) m.t.forEach((t, i) => linhas.set(t, { ...linhas.get(t), h: m.h[i] }));
+  $("tabela").innerHTML = [...linhas.entries()].sort((a, b) => a[0] - b[0])
+    .filter(([t]) => dataISO(t, off) === alvo && (dia > 0 || t > agora() - 3600))
+    .map(([t, l]) => {
+      const virada = m && m.ext.some(e => Math.abs(e.t - t) <= 3600);
+      return `<tr class="${virada ? "virada" : ""}"><td>${hhmm(t, off)}</td>
+        <td>${seta(l.d)} ${ok(l.d) ? SIGLAS[setor(l.d)] : ""} ${num(l.s)}</td>
+        <td>${num(l.g)}</td><td>${num(l.h, 2)}</td></tr>`;
+    }).join("");
+}
+
+["Hoje", "Amanhã", "Depois"].forEach((nome, i) => {
+  const b = document.createElement("button");
+  b.textContent = nome;
+  b.className = i ? "" : "on";
+  b.onclick = () => {
+    dia = i;
+    [...$("dias").children].forEach((x, j) => x.className = j === i ? "on" : "");
+    desenharTabela();
+  };
+  $("dias").append(b);
+});
+
+function escolher(lat, lon, nome) {
+  local = { lat: +lat, lon: +lon, nome };
+  $("resultados").innerHTML = "";
+  carregar();
+}
+
+function usarGPS() {
+  const falhou = () => { if (!local) $("local").textContent = "Não consegui sua localização. Escolha uma praia ou busque uma cidade.";
+    else $("local").textContent = "📍 " + local.nome + " (GPS indisponível)"; };
+  if (!navigator.geolocation) return falhou();
+  $("local").textContent = "Buscando sua localização…";
+  const antes = pedido;
+  navigator.geolocation.getCurrentPosition(
+    p => { if (antes === pedido) escolher(p.coords.latitude.toFixed(4), p.coords.longitude.toFixed(4), "Minha localização"); },
+    () => { if (antes === pedido) falhou(); },
+    { timeout: 15000, maximumAge: 300000 });
+}
+
+$("gps").onclick = () => { $("praias").value = ""; usarGPS(); };
+$("atualizar").onclick = () => local ? carregar() : usarGPS();
+$("praias").onchange = e => {
+  if (!e.target.value) return;
+  escolher(...e.target.value.split(","), e.target.selectedOptions[0].text);
+};
+$("busca").onsubmit = async ev => {
+  ev.preventDefault();
+  const q = $("nome").value.trim(), r = $("resultados");
+  if (!q) return;
+  r.textContent = "Procurando…";
+  try {
+    const j = await json(`https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(q)}&count=5&language=pt`);
+    r.textContent = j.results ? "" : "Nada encontrado. Tente o nome da cidade mais próxima.";
+    (j.results || []).forEach(c => {
+      const b = document.createElement("button"), nome = [c.name, c.admin1, c.country].filter(Boolean).join(", ");
+      b.textContent = nome;
+      b.style.cssText = "display:block;width:100%;margin-top:6px;text-align:left";
+      b.onclick = () => { $("praias").value = ""; escolher(c.latitude, c.longitude, nome); };
+      r.append(b);
+    });
+  } catch { r.textContent = "A busca falhou. Tente de novo."; }
+};
+
+setInterval(carregar, 30 * 60 * 1000);
+document.addEventListener("visibilitychange", () => { if (!document.hidden) carregar(); });
+usarGPS();
+</script>
+</body>
+</html>
