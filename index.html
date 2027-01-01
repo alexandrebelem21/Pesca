@@ -58,6 +58,17 @@ small,footer{font-size:.85rem}
 <div id="resultados"></div>
 
 <section>
+  <h2>Melhores horários (48 h)</h2>
+  <div id="melhores">--</div>
+  <small>Nota de 0 a 100 calculada por regras práticas. <strong>Não é chance de pegar peixe.</strong> Maré e amanhecer/anoitecer pesam mais; lua e solunar pesam pouco, porque a evidência é fraca. Trovoada, rajada acima de 50 km/h ou onda acima de 2,5 m zeram a nota.</small>
+</section>
+
+<section>
+  <h2>Condições agora</h2>
+  <div id="condicoes">--</div>
+</section>
+
+<section>
   <h2>Vento agora</h2>
   <div id="vento">--</div>
   <div class="aviso" id="avisoVento" role="alert"></div>
@@ -85,6 +96,29 @@ small,footer{font-size:.85rem}
     <tbody id="tabela"></tbody>
   </table>
   <small>Fundo verde: perto da virada da maré (até 1 hora). Muitos pescadores preferem esses horários, mas isso varia com o local e o peixe.<br>Seta do vento: para onde ele sopra. O nome é de onde ele vem.</small>
+</section>
+
+<section>
+  <h2>Peixes e regras</h2>
+  <div class="aviso">Lista de espécies <strong>candidatas</strong>: a pesquisa não confirmou o registro delas neste ponto. Mínimos pela IN MMA 53/2005; confirme se ainda valem.</div>
+  <table><thead><tr><th>Peixe</th><th>Mínimo</th></tr></thead><tbody>
+  <tr><td>Robalo-flecha</td><td>50 cm</td></tr><tr><td>Robalo-peva</td><td>30 cm</td></tr>
+  <tr><td>Corvina</td><td>25 cm</td></tr><tr><td>Betara (papa-terra)</td><td>20 cm</td></tr>
+  <tr><td>Pescadinha</td><td>25 cm</td></tr><tr><td>Anchova</td><td>35 cm</td></tr>
+  <tr><td>Peixe-espada</td><td>70 cm</td></tr><tr><td>Bagre (Genidens genidens)</td><td>20 cm</td></tr>
+  <tr><td>Tainha</td><td>35 cm</td></tr><tr><td>Garoupa (vulnerável: confira antes)</td><td>47 cm</td></tr>
+  </tbody></table>
+  <p><strong>Não capture:</strong> mero (criticamente em perigo). Também estão ameaçados miraguaia, bagre-branco e alguns badejos: solte.</p>
+  <p><strong>Rio Paraíba do Sul e foz:</strong> pode haver defeso de piracema nesta época. Não pesque no rio antes de confirmar com o IBAMA ou a FIPERJ.</p>
+  <p>É exigida licença de pesca amadora, salvo dispensas legais. Cota: 15 kg + 1 peixe no mar; 10 kg + 1 em rio e estuário (IN MPA/MMA 09/2012).</p>
+</section>
+
+<section>
+  <h2>Meu diário de pesca</h2>
+  <small>Não achei fonte confiável sobre o melhor momento de cada espécie aqui. Registre cada saída, com ou sem peixe, e o diário mostra em que condições você pega cada um. Fica salvo só neste aparelho.</small>
+  <div class="linha"><select id="peixe" aria-label="Peixe"><option>Nada hoje</option><option>Robalo</option><option>Corvina</option><option>Betara</option><option>Pescadinha</option><option>Anchova</option><option>Peixe-espada</option><option>Bagre</option><option>Tainha</option><option>Outro</option></select>
+  <button id="registrar">Registrar agora</button></div>
+  <div id="diario"></div>
 </section>
 
 <footer>
@@ -169,8 +203,8 @@ async function carregar() {
   const comum = `latitude=${lat}&longitude=${lon}&timezone=auto&timeformat=unixtime`;
   const campos = "wind_speed_10m,wind_direction_10m,wind_gusts_10m";
   const [v, m] = await Promise.allSettled([
-    json(`https://api.open-meteo.com/v1/forecast?${comum}&current=${campos}&hourly=${campos}&wind_speed_unit=kmh&forecast_days=3`),
-    json(`https://marine-api.open-meteo.com/v1/marine?${comum}&hourly=sea_level_height_msl,wave_height&past_days=1&forecast_days=4&cell_selection=sea`)
+    json(`https://api.open-meteo.com/v1/forecast?${comum}&current=${campos}&hourly=${campos},pressure_msl,precipitation,temperature_2m,weather_code&daily=sunrise,sunset&wind_speed_unit=kmh&past_days=3&forecast_days=4`),
+    json(`https://marine-api.open-meteo.com/v1/marine?${comum}&hourly=sea_level_height_msl,wave_height,sea_surface_temperature,ocean_current_velocity&past_days=1&forecast_days=4&cell_selection=sea`)
   ]);
   if (meu !== pedido) return;   // o usuário já trocou de lugar
 
@@ -187,7 +221,7 @@ async function carregar() {
 
   // ondas: só para locais junto ao mar
   if (m.status === "fulfilled" && m.value.hourly && km(lat, lon, m.value.latitude, m.value.longitude) <= LIMITE_KM)
-    dados.ondas = { t: m.value.hourly.time, a: m.value.hourly.wave_height || [] };
+    dados.ondas = { t: m.value.hourly.time, a: m.value.hourly.wave_height || [], sst: m.value.hourly.sea_surface_temperature || [], cor: m.value.hourly.ocean_current_velocity || [] };
 
   // perto do Porto do Açu, a tábua oficial substitui o modelo
   const dist = km(lat, lon, ACU.lat, ACU.lon);
@@ -204,6 +238,7 @@ function desenhar() {
   desenharVento();
   desenharMare();
   desenharOndas();
+  desenharPesca();
   desenharTabela();
 }
 
@@ -267,6 +302,113 @@ function desenharOndas() {
     ? "Mar muito agitado previsto (2,5 m ou mais). Risco de ressaca: confira o aviso da Marinha antes de sair."
     : "";
 }
+
+// Lua: fórmulas astronômicas simplificadas
+const RD = Math.PI / 180, S = d => Math.sin(d * RD), C = d => Math.cos(d * RD), norm = d => ((d % 360) + 360) % 360;
+function lua(t) {
+  const d = t / 86400 + 2440587.5 - 2451545;
+  const L = 218.316+13.176396*d, M = 134.963+13.064993*d, F = 93.272+13.22935*d, D = 297.85+12.190749*d, Ms = 357.529+.98560028*d;
+  const lon = L+6.289*S(M)+1.274*S(2*D-M)+.658*S(2*D)+.214*S(2*M)-.186*S(Ms)-.114*S(2*F)+.059*S(2*D-2*M)+.057*S(2*D-Ms-M)+.053*S(2*D+M)+.046*S(2*D-Ms)-.041*S(Ms-M)-.035*S(D)-.03*S(Ms+M);
+  const lat = 5.128*S(F)+.281*S(M+F)+.278*S(M-F)+.173*S(2*D-F)+.055*S(2*D-M+F)+.046*S(2*D-M-F)+.033*S(2*D+F);
+  const dist = 385001-20905*C(M)-3699*C(2*D-M)-2956*C(2*D)-570*C(2*M);
+  const sol = 280.459+.98564736*d+1.915*S(Ms)+.02*S(2*Ms), e = 23.439-3.6e-7*d;
+  const ra = Math.atan2(S(lon)*C(e)-Math.tan(lat*RD)*S(e), C(lon)) / RD;
+  const dec = Math.asin(S(lat)*C(e)+C(lat)*S(e)*S(lon)) / RD;
+  return { d, ra, dec, dist, elong: norm(lon - sol) };
+}
+function posLua(t) {
+  const m = lua(t);
+  const H = norm(280.46061837+360.98564736629*m.d+local.lon-m.ra+180) - 180;
+  const alt = Math.asin(S(local.lat)*S(m.dec)+C(local.lat)*C(m.dec)*C(H)) / RD;
+  return { H, h: alt - (.7275 * Math.asin(6378.14/m.dist) / RD - .5667) };
+}
+// período solunar: 1 h em volta do trânsito, 30 min em volta do nascer e do pôr
+function solunar(t) {
+  const a = posLua(t);
+  if (Math.abs(a.H) <= 14.5 || Math.abs(a.H) >= 165.5) return true;
+  return (posLua(t - 1800).h > 0) !== (posLua(t + 1800).h > 0);
+}
+const fase = t => {
+  const e = lua(t).elong;
+  return { nome: ["Nova","Crescente côncava","Quarto crescente","Crescente gibosa","Cheia","Minguante gibosa","Quarto minguante","Minguante côncava"][Math.round(e/45)%8],
+    luz: Math.round((1 - C(e)) * 50), e };
+};
+const limita = x => Math.max(0, Math.min(1, x));
+const faixa = (x, a, b, c, d) => x < b ? limita((x-a)/(b-a)) : limita((d-x)/(d-c));
+const valorEm = (tempos, vals, t) => { const i = tempos.findIndex(x => Math.abs(x - t) < 1800); return i < 0 ? null : vals[i]; };
+function nivel(t) { const m = dados.mare; return m ? valorEm(m.t, m.h, t) : null; }
+const ritmo = t => { const a = nivel(t - 3600), b = nivel(t + 3600); return ok(a) && ok(b) ? Math.abs(b - a) / 2 : null; };
+
+function nota(i) {
+  const v = dados.vento, h = v.hourly, t = h.time[i], o = dados.ondas;
+  const onda = o ? valorEm(o.t, o.a, t) : null, raj = h.wind_gusts_10m[i];
+  if (h.weather_code[i] >= 95 || raj > 50 || onda > 2.5) return { n: 0, porque: ["condição perigosa"] };
+  let soma = 0, peso = 0; const porque = [];
+  const item = (p, val, txt) => { if (val === null) return; soma += p * val; peso += p; if (val > .75 && txt) porque.push(txt); };
+  const r = ritmo(t), ritmos = dados.mare ? dados.mare.t.filter(x => Math.abs(x - t) <= 43200).map(ritmo).filter(ok) : [];
+  item(25, ok(r) && ritmos.length ? r / (Math.max(...ritmos) || 1) : null, "maré correndo");
+  const sol = [...(v.daily?.sunrise || []), ...(v.daily?.sunset || [])];
+  item(20, sol.length ? limita(1 - (Math.min(...sol.map(x => Math.abs(x - t))) / 60 - 60) / 90) : null, "amanhecer/anoitecer");
+  const vv = h.wind_speed_10m[i];
+  item(10, ok(vv) ? faixa(vv, -5, 5, 20, 35) : null, "vento bom");
+  item(10, ok(onda) ? faixa(onda, 0, .4, 1.2, 2.5) : null, "mar bom");
+  const ts = o ? valorEm(o.t, o.sst, t) : null;
+  const ant = o ? o.sst.filter((x, j) => ok(x) && o.t[j] <= t && o.t[j] > t - 72 * 3600) : [];
+  item(10, ok(ts) && ant.length > 12 ? limita(1 - Math.abs(ts - ant.reduce((a, b) => a + b) / ant.length) / 3) : null, "água estável");
+  const ch = h.precipitation.slice(Math.max(0, i - 47), i + 1).filter(ok);
+  item(10, ch.length > 24 ? limita(1 - (ch.reduce((a, b) => a + b, 0) - 5) / 45) : null, "pouca chuva");
+  const p0 = h.pressure_msl[i - 3], p1 = h.pressure_msl[i];
+  item(8, ok(p0) && ok(p1) ? faixa(p1 - p0, -5, -2, .5, 3) : null, "pressão favorável");
+  item(4, solunar(t) ? 1 : 0, "solunar");
+  item(3, Math.abs(C(fase(t).e)), "lua forte");
+  return { n: Math.round(100 * soma / peso), porque };
+}
+
+function desenharPesca() {
+  const v = dados.vento, n = agora(), f = fase(n);
+  const linhas = [`🌙 Lua ${f.nome} (${f.luz}% iluminada)`];
+  $("melhores").textContent = "--";
+  if (v && v.hourly.pressure_msl) {
+    const h = v.hourly, off = v.utc_offset_seconds;
+    let i = h.time.findIndex(t => t > n - 3600);
+    const p = h.pressure_msl[i], d = p - h.pressure_msl[i - 3];
+    if (ok(p)) linhas.push(`🌡 Pressão ${num(p)} hPa${ok(d) ? ", " + (d > 1 ? "subindo" : d < -1 ? "caindo" : "estável") : ""}`);
+    linhas.push(`Ar ${num(h.temperature_2m[i])} °C · chuva na hora ${num(h.precipitation[i], 1)} mm`);
+    const j = (v.daily?.time || []).findIndex((t, k) => dataISO(t, off) === dataISO(n, off));
+    if (j >= 0) linhas.push(`☀ Sol: ${hhmm(v.daily.sunrise[j], off)} às ${hhmm(v.daily.sunset[j], off)}`);
+    const o = dados.ondas;
+    if (o) {
+      const ts = valorEm(o.t, o.sst, h.time[i]), c = valorEm(o.t, o.cor, h.time[i]);
+      linhas.push(`Água ${num(ts, 1)} °C · corrente ${num(c, 1)} km/h (modelo)`);
+    }
+    if (dados.mare) {
+      const top = h.time.map((t, k) => ({ t, k })).filter(q => q.t > n - 1800 && q.t < n + 48 * 3600)
+        .map(q => ({ ...q, ...nota(q.k) })).filter(q => q.n > 0).sort((a, b) => b.n - a.n)
+        .reduce((a, q) => a.length < 4 && a.every(x => Math.abs(x.t - q.t) >= 3 * 3600) ? [...a, q] : a, []);
+      $("melhores").innerHTML = top.length ? top.map(q => `<p><strong>${dataISO(q.t, off).slice(8)}/${dataISO(q.t, off).slice(5, 7)} às ${hhmm(q.t, off)}: ${q.n}/100</strong><br><small>${q.porque.join(", ") || "condições médias"}</small></p>`).join("") : "Sem horário seguro nas próximas 48 h.";
+    } else $("melhores").textContent = "Escolha uma praia para ver os melhores horários.";
+  }
+  $("condicoes").innerHTML = linhas.map(l => `<div>${l}</div>`).join("");
+}
+
+const lerDiario = () => { try { return JSON.parse(localStorage.getItem("diario")) || []; } catch { return []; } };
+function mostrarDiario() {
+  const d = lerDiario(), por = {};
+  d.forEach(r => (por[r.peixe] ||= []).push(r));
+  $("diario").innerHTML = Object.entries(por).map(([p, l]) =>
+    `<p><strong>${p}: ${l.length}</strong><br><small>${l.slice(-5).map(r => r.texto).join("<br>")}</small></p>`).join("");
+}
+$("registrar").onclick = () => {
+  if (!local) return;
+  const n = agora(), a = nivel(n - 1800), b = nivel(n + 1800);
+  const c = dados.vento?.current;
+  const texto = [new Date().toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" }),
+    local.nome.replace(/[<>&]/g, ""), ok(a) && ok(b) ? "maré " + (b > a ? "enchendo" : "vazando") : "maré sem dado",
+    "lua " + fase(n).nome.toLowerCase(), c ? "vento " + SIGLAS[setor(c.wind_direction_10m)] + " " + num(c.wind_speed_10m) : "vento sem dado"].join(" · ");
+  try { localStorage.setItem("diario", JSON.stringify([...lerDiario(), { peixe: $("peixe").value, texto }])); mostrarDiario(); }
+  catch { $("diario").textContent = "Este navegador não permitiu salvar."; }
+};
+mostrarDiario();
 
 function desenharTabela() {
   const v = dados.vento, m = dados.mare;
