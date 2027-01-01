@@ -3,31 +3,45 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#07121d">
 <title>Pesca Agora</title>
 <style>
+:root{color-scheme:dark;--bg:#07121d;--card:#0f2031;--borda:#1e3a52;--txt:#e8f2f9;--sub:#8fabc0;--azul:#38bdf8;--verde:#4ade80;--amarelo:#fbbf24}
 *{box-sizing:border-box}
-body{margin:0;background:#eef4f7;color:#08222f;font:18px/1.4 system-ui,sans-serif}
-main{max-width:520px;margin:auto;padding:12px 16px 32px}
-h1{font-size:1.6rem;margin:4px 0}
-h2{font-size:1rem;margin:0 0 8px;text-transform:uppercase;color:#055070}
-section{background:#fff;border:2px solid #0b4a66;border-radius:12px;padding:14px;margin-top:12px}
-button,input,select{font:inherit;min-height:48px;border:2px solid #0b4a66;border-radius:8px;background:#fff;color:#08222f;padding:6px 12px}
+body{margin:0;background:var(--bg);color:var(--txt);font:16px/1.45 system-ui,sans-serif}
+main{max-width:560px;margin:auto;padding:14px 14px 40px}
+h1{font-size:1.25rem;margin:0}
+h2{font-size:.78rem;letter-spacing:.09em;margin:0 0 10px;text-transform:uppercase;color:var(--sub)}
+section,details{background:var(--card);border:1px solid var(--borda);border-radius:16px;padding:14px;margin-top:12px}
+summary{cursor:pointer;font-weight:700;min-height:28px}
+a{color:var(--azul)}
+button,input,select{font:inherit;min-height:46px;border:1px solid var(--borda);border-radius:10px;background:#12283d;color:var(--txt);padding:6px 12px}
 button{cursor:pointer;font-weight:700}
-button.on{background:#0b4a66;color:#fff}
+button.on{background:var(--azul);border-color:var(--azul);color:#04121f}
 .linha{display:flex;gap:8px;margin-top:8px}
 .linha>*{flex:1;min-width:0}
-.grande{font-size:2rem;font-weight:800}
+.grande{font-size:1.9rem;font-weight:800}
+.hero{background:linear-gradient(135deg,#0b3a5e,#0f2031)}
+.hero .grande{color:var(--verde)}
+.quadros{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}
+.quadro{background:#0a1a29;border-radius:12px;padding:10px}
+.quadro b{display:block;font-size:1.3rem}
+.quadro span,small{color:var(--sub);font-size:.82rem}
 .vento{display:flex;gap:14px;align-items:center}
 .seta{display:inline-block;font-weight:900}
-.vento .seta{font-size:4rem;line-height:1}
-.aviso{background:#fff0c2;border:2px solid #8a5a00;border-radius:8px;padding:10px;margin-top:10px}
+.vento .seta{font-size:3.4rem;line-height:1;color:var(--azul)}
+.aviso{background:#3a2c07;border:1px solid var(--amarelo);color:#ffe9ad;border-radius:10px;padding:10px;margin-top:10px}
 .aviso:empty{display:none}
-table{width:100%;border-collapse:collapse;font-size:.92rem;font-variant-numeric:tabular-nums}
-th,td{padding:7px 3px;border-bottom:1px solid #b8ccd6;text-align:left}
-tr.virada{background:#d5f0dc;font-weight:700}
-svg{width:100%;height:auto}
-small,footer{font-size:.85rem}
-[hidden]{display:none!important}
+table{width:100%;border-collapse:collapse;font-size:.9rem;font-variant-numeric:tabular-nums}
+th,td{padding:7px 3px;border-bottom:1px solid var(--borda);text-align:left}
+th{color:var(--sub)}
+tr.virada{background:#12402b}
+.peixe{display:flex;gap:10px;align-items:center;padding:8px 0;border-bottom:1px solid var(--borda)}
+.peixe i{font-style:normal;font-weight:800;color:var(--azul);width:22px}
+.peixe div{flex:1}
+.barra{height:6px;border-radius:4px;background:var(--azul);margin-top:4px}
+svg{width:100%;height:auto;display:block}
+footer{font-size:.82rem;color:var(--sub)}
 </style>
 </head>
 <body>
@@ -35,92 +49,68 @@ small,footer{font-size:.85rem}
 <h1>🎣 Pesca Agora</h1>
 <div id="local" role="status">Buscando sua localização…</div>
 <small id="hora"></small>
-
 <div class="linha">
-  <button id="gps">📍 Minha posição</button>
-  <button id="atualizar">↻ Atualizar</button>
+  <select id="praias" aria-label="Escolher praia"></select>
+  <button id="gps" style="flex:0 0 auto" aria-label="Minha posição">📍</button>
+  <button id="atualizar" style="flex:0 0 auto" aria-label="Atualizar">↻</button>
 </div>
-<div class="linha">
-  <select id="praias" aria-label="Escolher praia">
-    <option value="">Escolher uma praia…</option>
-    <option value="-21.813,-40.998">Porto do Açu (tábua oficial)</option>
-    <option value="-22.04,-41.05">Farol de São Thomé</option>
-    <option value="-21.62,-41.01">Atafona</option>
-    <option value="-21.74,-41.02">Grussaí</option>
-    <option value="-22.38,-41.77">Macaé</option>
-    <option value="-22.88,-42.02">Cabo Frio</option>
-  </select>
-</div>
-<form class="linha" id="busca">
-  <input id="nome" placeholder="Outra cidade" aria-label="Nome da cidade">
-  <button style="flex:0 0 auto">Buscar</button>
-</form>
-<div id="resultados"></div>
 
-<section>
-  <h2>Melhores horários (48 h)</h2>
-  <div id="melhores">--</div>
-  <small>Nota de 0 a 100 calculada por regras práticas. <strong>Não é chance de pegar peixe.</strong> Maré e amanhecer/anoitecer pesam mais; lua e solunar pesam pouco, porque a evidência é fraca. Trovoada, rajada acima de 50 km/h ou onda acima de 2,5 m zeram a nota.</small>
+<section class="hero">
+  <h2>Resumo</h2>
+  <div id="resumo">Carregando…</div>
 </section>
 
 <section>
-  <h2>Condições agora</h2>
-  <div id="condicoes">--</div>
+  <h2>Maré e bons horários</h2>
+  <div class="linha" id="dias" style="margin:0 0 10px"></div>
+  <div id="grafico"></div>
+  <small>🐟 nota 70 ou mais · faixa escura = noite · a nota não é chance de pegar peixe</small>
+  <div id="mare" style="margin-top:10px">--</div>
+  <div class="aviso" id="avisoMare" role="alert"></div>
 </section>
 
 <section>
-  <h2>Vento agora</h2>
+  <h2>Vento na praia</h2>
   <div id="vento">--</div>
   <div class="aviso" id="avisoVento" role="alert"></div>
+  <div id="costa"></div>
 </section>
 
 <section>
-  <h2>Maré</h2>
-  <div id="mare">--</div>
-  <div class="aviso" id="avisoMare" role="alert"></div>
-  <div id="grafico"></div>
+  <h2>Peixes deste local, por ordem</h2>
+  <div id="peixes"></div>
 </section>
 
 <section>
   <h2>Ondas e ressaca</h2>
   <div id="ondas">--</div>
   <div class="aviso" id="avisoOndas" role="alert"></div>
-  <p><a href="https://www.marinha.mil.br/chm/dados-do-smm-avisos-de-mau-tempo/avisos-de-mau-tempo">Ver avisos oficiais de ressaca e mau tempo (Marinha)</a></p>
+  <p><a href="https://www.marinha.mil.br/chm/dados-do-smm-avisos-de-mau-tempo/avisos-de-mau-tempo">Avisos oficiais da Marinha</a></p>
 </section>
 
-<section>
-  <h2>Hora a hora</h2>
-  <div class="linha" id="dias"></div>
-  <table>
-    <thead><tr><th>Hora</th><th>Vento km/h</th><th>Rajada</th><th>Maré m</th></tr></thead>
-    <tbody id="tabela"></tbody>
-  </table>
-  <small>Fundo verde: perto da virada da maré (até 1 hora). Muitos pescadores preferem esses horários, mas isso varia com o local e o peixe.<br>Seta do vento: para onde ele sopra. O nome é de onde ele vem.</small>
-</section>
-
-<section>
-  <h2>Peixes e regras</h2>
-  <div class="aviso">Lista de espécies <strong>candidatas</strong>: a pesquisa não confirmou o registro delas neste ponto. Mínimos pela IN MMA 53/2005; confirme se ainda valem.</div>
-  <table><thead><tr><th>Peixe</th><th>Mínimo</th></tr></thead><tbody>
-  <tr><td>Robalo-flecha</td><td>50 cm</td></tr><tr><td>Robalo-peva</td><td>30 cm</td></tr>
-  <tr><td>Corvina</td><td>25 cm</td></tr><tr><td>Betara (papa-terra)</td><td>20 cm</td></tr>
-  <tr><td>Pescadinha</td><td>25 cm</td></tr><tr><td>Anchova</td><td>35 cm</td></tr>
-  <tr><td>Peixe-espada</td><td>70 cm</td></tr><tr><td>Bagre (Genidens genidens)</td><td>20 cm</td></tr>
-  <tr><td>Tainha</td><td>35 cm</td></tr><tr><td>Garoupa (vulnerável: confira antes)</td><td>47 cm</td></tr>
-  </tbody></table>
-  <p><strong>Não capture:</strong> mero (criticamente em perigo). Também estão ameaçados miraguaia, bagre-branco e alguns badejos: solte.</p>
-  <p><strong>Rio Paraíba do Sul e foz:</strong> pode haver defeso de piracema nesta época. Não pesque no rio antes de confirmar com o IBAMA ou a FIPERJ.</p>
-  <p>É exigida licença de pesca amadora, salvo dispensas legais. Cota: 15 kg + 1 peixe no mar; 10 kg + 1 em rio e estuário (IN MPA/MMA 09/2012).</p>
-</section>
-
-<section>
-  <h2>Meu diário de pesca</h2>
-  <small>Não achei fonte confiável sobre o melhor momento de cada espécie aqui. Registre cada saída, com ou sem peixe, e o diário mostra em que condições você pega cada um. Fica salvo só neste aparelho.</small>
-  <div class="linha"><select id="peixe" aria-label="Peixe"><option>Nada hoje</option><option>Robalo</option><option>Corvina</option><option>Betara</option><option>Pescadinha</option><option>Anchova</option><option>Peixe-espada</option><option>Bagre</option><option>Tainha</option><option>Outro</option></select>
-  <button id="registrar">Registrar agora</button></div>
+<details><summary>Melhores horários (48 h)</summary><div id="melhores">--</div>
+<small>Maré e amanhecer/anoitecer pesam mais; lua e solunar pouco. Trovoada, rajada acima de 50 km/h ou onda acima de 2,5 m zeram a nota.</small></details>
+<details><summary>Condições detalhadas</summary><div id="condicoes">--</div></details>
+<details><summary>Hora a hora</summary>
+  <table><thead><tr><th>Hora</th><th>Vento km/h</th><th>Rajada</th><th>Maré m</th></tr></thead><tbody id="tabela"></tbody></table>
+  <small>Verde: até 1 hora da virada da maré. A seta mostra para onde o vento sopra.</small>
+</details>
+<details><summary>Meu diário de pesca</summary>
+  <small>Registre a praia, o peixe e a quantidade. A lista de peixes se reordena com os seus registros. Fica salvo só neste aparelho.</small>
+  <div class="linha"><select id="peixe" aria-label="Peixe"></select><input id="qtd" type="number" min="1" value="1" aria-label="Quantidade" style="flex:0 0 80px"></div>
+  <div class="linha"><input id="quando" type="datetime-local" aria-label="Data e hora"><button id="registrar">Registrar</button></div>
   <div id="diario"></div>
-</section>
-
+</details>
+<details><summary>Buscar outra cidade</summary>
+  <form class="linha" id="busca"><input id="nome" placeholder="Cidade" aria-label="Nome da cidade"><button style="flex:0 0 auto">Buscar</button></form>
+  <div id="resultados"></div>
+</details>
+<details><summary>Regras e tamanhos mínimos</summary>
+  <p>Mínimos pela IN MMA 53/2005 (confirme se ainda valem): robalo-flecha 50 cm, robalo-peva 30, corvina 25, betara 20, pescadinha 25, anchova 35, peixe-espada 70, tainha 35, bagre (Genidens genidens) 20.</p>
+  <p><strong>Solte:</strong> mero, miraguaia, bagre-branco e badejos ameaçados.</p>
+  <p><strong>Rio Paraíba do Sul e foz:</strong> confirme o defeso de piracema com IBAMA ou FIPERJ antes de pescar.</p>
+  <p>Licença de pesca amadora é exigida, salvo dispensas legais. Cota: 15 kg + 1 peixe no mar; 10 kg + 1 em rio e estuário.</p>
+</details>
 <footer>
   <p><strong>⚠ Não use para navegação.</strong> O vento é previsão de modelo. A maré perto do Porto do Açu vem da tábua oficial (alturas em relação ao nível de referência da carta náutica) até setembro de 2027. Nos demais casos é estimativa, com alturas em relação ao nível médio do mar. Vento e clima alteram a maré real, e rios e barras podem ter atraso.</p>
   <p><a href="https://www.marinha.mil.br/chm/dados-do-segnav-publicacoes/tabuas-das-mares">Conferir na Tábua de Marés da Marinha</a><br>
@@ -150,6 +140,74 @@ function mareOficial(dist) {
     h.push(i > 0 ? a.h + (b.h - a.h) * (1 - Math.cos(Math.PI * (x - a.t) / (b.t - a.t))) / 2 : null);
   }
   return { off, t, h, ext: TABUA, oficial: dist };
+}
+
+// mar: direção aproximada (graus) para onde a praia olha. peixes: ordem PROVÁVEL pelo tipo de praia
+const PRAIAS = [
+  { nome: "Atafona", lat: -21.62, lon: -41.01, mar: 90, tipo: "foz de rio", peixes: ["Bagre","Robalo","Corvina","Pescadinha","Tainha","Betara"] },
+  { nome: "Grussaí", lat: -21.74, lon: -41.02, mar: 95, tipo: "praia de areia, mar aberto", peixes: ["Betara","Corvina","Bagre","Pescadinha","Anchova","Robalo"] },
+  { nome: "Porto do Açu", lat: -21.813, lon: -40.998, mar: 95, tipo: "área de porto (respeite as restrições de acesso)", peixes: ["Corvina","Pescadinha","Bagre","Betara","Anchova","Peixe-espada"] },
+  { nome: "Barra do Açu", lat: -21.91, lon: -40.99, mar: 100, tipo: "praia de areia", peixes: ["Betara","Bagre","Corvina","Pescadinha","Robalo","Anchova"] },
+  { nome: "Farol de São Thomé", lat: -22.04, lon: -41.05, mar: 130, tipo: "praia de areia, mar aberto", peixes: ["Betara","Corvina","Pescadinha","Bagre","Anchova","Peixe-espada"] },
+  { nome: "Barra do Furado", lat: -22.09, lon: -41.14, mar: 150, tipo: "canal e molhes", peixes: ["Robalo","Bagre","Corvina","Tainha","Anchova","Betara"] },
+  { nome: "Macaé (Cavaleiros)", lat: -22.40, lon: -41.79, mar: 125, tipo: "praia e costões", peixes: ["Anchova","Betara","Pescadinha","Corvina","Peixe-espada","Robalo"] },
+  { nome: "Cabo Frio", lat: -22.88, lon: -42.02, mar: 110, tipo: "praia e costões", peixes: ["Anchova","Peixe-espada","Betara","Corvina","Robalo","Tainha"] }
+];
+const ESPECIES = ["Betara","Corvina","Bagre","Pescadinha","Robalo","Anchova","Peixe-espada","Tainha","Palombeta","Outro","Nada"];
+const praiaAtual = () => local && PRAIAS.map(p => ({ p, d: km(local.lat, local.lon, p.lat, p.lon) })).filter(x => x.d <= 6).sort((a, b) => a.d - b.d)[0]?.p;
+const chaveLocal = () => praiaAtual()?.nome || local?.nome.replace(/[<>&"]/g, "") || "";
+const guardado = (k, v) => { try { if (v !== undefined) localStorage.setItem(k, v); return localStorage.getItem(k); } catch { return null; } };
+const direcaoMar = p => { const g = guardado("mar:" + p.nome); return g === null ? p.mar : +g; };
+function relacao(vento, mar) {
+  const d = Math.abs(norm(vento - mar + 180) - 180);
+  return d <= 45 ? "de frente (vem do mar)" : d >= 135 ? "pelas costas (vem da terra)" : "de lado";
+}
+
+function desenharCosta() {
+  const p = praiaAtual(), g = dados.vento?.current?.wind_direction_10m;
+  if (!ok(g)) { $("costa").innerHTML = ""; return; }
+  if (!p) { $("costa").innerHTML = "<small>Escolha uma praia para ver o vento em relação ao mar.</small>"; return; }
+  const mar = direcaoMar(p);
+  $("costa").innerHTML = `<p>Em <strong>${p.nome}</strong> o vento está <strong>${relacao(g, mar)}</strong>.</p>
+    <label><small>Direção do mar (aproximada, ajuste se preciso)</small><br><select id="ladoMar">${NOMES.map((n, i) =>
+    `<option value="${i * 45}" ${setor(mar) === i ? "selected" : ""}>${n}</option>`).join("")}</select></label>
+    <p><small>Este mesmo vento nas outras praias (comparação aproximada):</small></p>` +
+    PRAIAS.filter(q => q !== p && km(p.lat, p.lon, q.lat, q.lon) < 60).map(q => `<div><small>${q.nome}: ${relacao(g, direcaoMar(q))}</small></div>`).join("");
+  $("ladoMar").onchange = e => { guardado("mar:" + p.nome, e.target.value); desenharCosta(); };
+}
+
+function desenharPeixes() {
+  if (!local) return;
+  const p = praiaAtual(), chave = chaveLocal(), conta = {};
+  lerDiario().filter(r => r.praia === chave && r.peixe !== "Nada").forEach(r => conta[r.peixe] = (conta[r.peixe] || 0) + r.qtd);
+  const base = p ? p.peixes : [];
+  const lista = [...new Set([...Object.keys(conta), ...base])].sort((a, b) => (conta[b] || 0) - (conta[a] || 0));
+  const max = Math.max(1, ...Object.values(conta));
+  $("peixes").innerHTML = (p ? `<small>${p.nome}: ${p.tipo}</small>` : "") + (lista.length ? lista.map((e, i) =>
+    `<div class="peixe"><i>${i + 1}</i><div>🐟 ${e}<br><small>${conta[e] ? conta[e] + " no seu diário" : "provável pelo tipo de praia"}</small>${conta[e] ? `<div class="barra" style="width:${100 * conta[e] / max}%"></div>` : ""}</div></div>`).join("")
+    : "<p>Sem lista para este local. Registre suas capturas no diário.</p>") +
+    "<p><small>Sem registro seu, a ordem é uma suposição pelo tipo de praia, não um levantamento de capturas.</small></p>";
+}
+
+function janelas() {
+  const v = dados.vento;
+  if (!v?.hourly.pressure_msl || !dados.mare) return [];
+  return v.hourly.time.map((t, i) => ({ t, ...nota(i) }));
+}
+
+function desenharResumo() {
+  const v = dados.vento, c = v?.current, m = dados.mare, n = agora();
+  const off = v?.utc_offset_seconds ?? m?.off;
+  if (off === undefined) { $("resumo").textContent = "Aguardando dados…"; return; }
+  const top = janelas().filter(q => q.t > n - 1800 && q.t < n + 86400 && q.n > 0).sort((a, b) => b.n - a.n)[0];
+  const prox = m?.ext.find(e => e.t > n), o = dados.ondas, onda = o ? valorEm(o.t, o.a, Math.round(n / 3600) * 3600) : null;
+  const q = (r, val, sub) => `<div class="quadro"><span>${r}</span><b>${val}</b><span>${sub}</span></div>`;
+  $("resumo").innerHTML = (top ? `<small>Melhor horário nas próximas 24 h</small><div class="grande">${dataISO(top.t, off) === dataISO(n, off) ? "Hoje" : "Amanhã"} ${hhmm(top.t, off)} · ${top.n}/100</div>`
+      : "<div>Sem horário indicado agora.</div>") + '<div class="quadros">' +
+    q("Vento", c ? num(c.wind_speed_10m) + " km/h" : "--", c ? SIGLAS[setor(c.wind_direction_10m)] + " · rajada " + num(c.wind_gusts_10m) : "sem dado") +
+    q("Maré", prox ? (prox.alta ? "▲ Enchendo" : "▼ Vazando") : "--", prox ? (prox.alta ? "alta " : "baixa ") + hhmm(prox.t, off) : "sem dado") +
+    q("Ondas", ok(onda) ? num(onda, 1) + " m" : "--", "previsão") +
+    q("Lua", fase(n).luz + "%", fase(n).nome) + "</div>";
 }
 
 let local = null, dados = {}, dia = 0, pedido = 0;
@@ -240,6 +298,10 @@ function desenhar() {
   desenharOndas();
   desenharPesca();
   desenharTabela();
+  grafico();
+  desenharResumo();
+  desenharCosta();
+  desenharPeixes();
 }
 
 function desenharVento() {
@@ -270,22 +332,37 @@ function desenharMare() {
     `<small>${m.oficial !== undefined
       ? `<strong>Tábua oficial da Marinha</strong>: Porto do Açu, a ${num(m.oficial)} km. A curva entre alta e baixa é calculada.`
       : "<strong>Estimativa por modelo</strong> (Open-Meteo), não é a tábua oficial."}</small>`;
-  grafico(m, hoje, n);
 }
 
-function grafico(m, hoje, n) {
-  const p = m.t.map((t, i) => ({ t, h: m.h[i] })).filter(q => ok(q.h) && dataISO(q.t, m.off) === hoje);
+function grafico() {
+  const m = dados.mare;
+  $("grafico").innerHTML = "";
+  if (!m) return;
+  const n = agora(), d = dataISO(n + dia * 86400, m.off);
+  const p = m.t.map((t, i) => ({ t, h: m.h[i] })).filter(q => ok(q.h) && dataISO(q.t, m.off) === d);
   if (p.length < 2) return;
-  const t0 = Date.parse(hoje + "T00:00:00Z") / 1000 - m.off;
+  const t0 = Date.parse(d + "T00:00:00Z") / 1000 - m.off;
   const min = Math.min(...p.map(q => q.h)), max = Math.max(...p.map(q => q.h)), f = (max - min) || 1;
-  const x = t => 20 + (t - t0) / 86400 * 320, y = h => 115 - (h - min) / f * 95;
-  const marcas = [0, 6, 12, 18, 24].map(h =>
-    `<text x="${20 + h / 24 * 320}" y="142" text-anchor="middle" font-size="12">${h}h</text>`).join("");
-  const nx = x(n);
-  $("grafico").innerHTML = `<svg viewBox="0 0 360 148" role="img" aria-label="Gráfico da maré de hoje">
-    <polyline fill="none" stroke="#0b6e99" stroke-width="4" points="${p.map(q => x(q.t) + "," + y(q.h)).join(" ")}"/>
-    <line x1="${nx}" x2="${nx}" y1="10" y2="125" stroke="#c0341d" stroke-width="2"/>
-    <text x="${Math.min(Math.max(nx, 24), 336)}" y="9" text-anchor="middle" font-size="11">agora</text>${marcas}</svg>`;
+  const x = t => 10 + (t - t0) / 86400 * 340, y = h => 120 - (h - min) / f * 65;
+  const pts = p.map(q => x(q.t).toFixed(1) + "," + y(q.h).toFixed(1)).join(" ");
+  let noite = "";
+  const s = dados.vento?.daily, j = (s?.time || []).findIndex(t => dataISO(t, m.off) === d);
+  if (j >= 0) noite = `<rect x="10" y="20" width="${x(s.sunrise[j]) - 10}" height="140" fill="#000" opacity=".35"/>
+    <rect x="${x(s.sunset[j])}" y="20" width="${350 - x(s.sunset[j])}" height="140" fill="#000" opacity=".35"/>`;
+  const bons = janelas().filter(q => dataISO(q.t, m.off) === d && q.n >= 70).sort((a, b) => b.n - a.n)
+    .reduce((a, q) => a.length < 4 && a.every(z => Math.abs(z.t - q.t) >= 3 * 3600) ? [...a, q] : a, []);
+  const peixes = bons.map(q => { const h = valorEm(m.t, m.h, q.t); if (!ok(h)) return "";
+    const px = Math.min(Math.max(x(q.t), 24), 336);
+    return `<text x="${px}" y="36" text-anchor="middle" font-size="19">🐟</text>
+      <text x="${px}" y="14" text-anchor="middle" font-size="11" fill="#4ade80">${hhmm(q.t, m.off)}</text>`; }).join("");
+  const virar = m.ext.filter(e => dataISO(e.t, m.off) === d).map(e => `<circle cx="${x(e.t)}" cy="${y(e.h)}" r="3" fill="#fff"/>
+    <text x="${Math.min(Math.max(x(e.t), 24), 336)}" y="${e.alta ? y(e.h) + 14 : y(e.h) + 18}" text-anchor="middle" font-size="10" fill="#e8f2f9">${num(e.h, 1)} m ${hhmm(e.t, m.off)}</text>`).join("");
+  const horas = [0, 6, 12, 18, 24].map(h => `<text x="${10 + h / 24 * 340}" y="174" text-anchor="middle" font-size="10" fill="#8fabc0">${h}h</text>`).join("");
+  const agoraL = dia === 0 ? `<line x1="${x(n)}" x2="${x(n)}" y1="20" y2="160" stroke="#fbbf24" stroke-width="1.5" stroke-dasharray="4 3"/>` : "";
+  $("grafico").innerHTML = `<svg viewBox="-6 0 372 178" role="img" aria-label="Gráfico da maré com os melhores horários">
+    <defs><linearGradient id="agua" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#38bdf8" stop-opacity=".85"/><stop offset="1" stop-color="#075985" stop-opacity=".25"/></linearGradient></defs>
+    <polygon fill="url(#agua)" points="${x(p[0].t)},160 ${pts} ${x(p[p.length - 1].t)},160"/>
+    <polyline fill="none" stroke="#7dd3fc" stroke-width="2.5" points="${pts}"/>${noite}${agoraL}${virar}${peixes}${horas}</svg>`;
 }
 
 function desenharOndas() {
@@ -393,21 +470,29 @@ function desenharPesca() {
 
 const lerDiario = () => { try { return JSON.parse(localStorage.getItem("diario")) || []; } catch { return []; } };
 function mostrarDiario() {
-  const d = lerDiario(), por = {};
-  d.forEach(r => (por[r.peixe] ||= []).push(r));
-  $("diario").innerHTML = Object.entries(por).map(([p, l]) =>
-    `<p><strong>${p}: ${l.length}</strong><br><small>${l.slice(-5).map(r => r.texto).join("<br>")}</small></p>`).join("");
+  $("diario").innerHTML = lerDiario().map((r, i) => ({ r, i })).slice(-8).reverse().map(({ r, i }) =>
+    `<div class="peixe"><div>${r.peixe}${r.peixe === "Nada" ? "" : " × " + (r.qtd || 1)}<br><small>${r.texto}</small></div><button data-i="${i}" aria-label="Apagar">✕</button></div>`).join("");
 }
+$("diario").onclick = e => {
+  const i = e.target.dataset.i;
+  if (i === undefined) return;
+  guardado("diario", JSON.stringify(lerDiario().filter((_, j) => j !== +i)));
+  mostrarDiario(); desenharPeixes();
+};
 $("registrar").onclick = () => {
   if (!local) return;
-  const n = agora(), a = nivel(n - 1800), b = nivel(n + 1800);
-  const c = dados.vento?.current;
-  const texto = [new Date().toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" }),
-    local.nome.replace(/[<>&]/g, ""), ok(a) && ok(b) ? "maré " + (b > a ? "enchendo" : "vazando") : "maré sem dado",
-    "lua " + fase(n).nome.toLowerCase(), c ? "vento " + SIGLAS[setor(c.wind_direction_10m)] + " " + num(c.wind_speed_10m) : "vento sem dado"].join(" · ");
-  try { localStorage.setItem("diario", JSON.stringify([...lerDiario(), { peixe: $("peixe").value, texto }])); mostrarDiario(); }
-  catch { $("diario").textContent = "Este navegador não permitiu salvar."; }
+  const t = $("quando").value ? new Date($("quando").value).getTime() / 1000 : agora();
+  const a = nivel(t - 1800), b = nivel(t + 1800), h = dados.vento?.hourly;
+  const vs = h ? valorEm(h.time, h.wind_speed_10m, t) : null, vd = h ? valorEm(h.time, h.wind_direction_10m, t) : null;
+  const texto = [chaveLocal(), new Date(t * 1000).toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" }),
+    ok(a) && ok(b) ? "maré " + (b > a ? "enchendo" : "vazando") : "maré sem dado",
+    "lua " + fase(t).nome.toLowerCase(), ok(vs) && ok(vd) ? "vento " + SIGLAS[setor(vd)] + " " + num(vs) : "vento sem dado"].join(" · ");
+  const novo = { peixe: $("peixe").value, qtd: Math.max(1, parseInt($("qtd").value) || 1), praia: chaveLocal(), texto };
+  if (guardado("diario", JSON.stringify([...lerDiario(), novo])) === null) { $("diario").textContent = "Este navegador não permitiu salvar."; return; }
+  mostrarDiario(); desenharPeixes();
 };
+$("peixe").innerHTML = ESPECIES.map(e => `<option>${e}</option>`).join("");
+$("praias").innerHTML = '<option value="">Escolher praia…</option>' + PRAIAS.map(p => `<option value="${p.lat},${p.lon}">${p.nome}</option>`).join("");
 mostrarDiario();
 
 function desenharTabela() {
@@ -438,6 +523,7 @@ function desenharTabela() {
     dia = i;
     [...$("dias").children].forEach((x, j) => x.className = j === i ? "on" : "");
     desenharTabela();
+    grafico();
   };
   $("dias").append(b);
 });
